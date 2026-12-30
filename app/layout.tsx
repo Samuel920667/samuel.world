@@ -5,6 +5,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import SmoothScroll from "@/components/SmoothScroll";
 import { INTRO_BOOT_SCRIPT } from "@/lib/intro";
+import { Analytics } from "@vercel/analytics/next";
 
 const marcellus = Marcellus({
   weight: "400",
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header />
         {children}
         <div className="grain" aria-hidden="true" />
+        <Analytics />
       </body>
     </html>
   );
