@@ -69,13 +69,13 @@ export default function CakeStory() {
           The cake
         </p>
         <p data-reveal>
-          Chizu went out of her way to get me a birthday cake, even after we had just had our little fight
-          (I&rsquo;m troublesome). She didn&rsquo;t even care that I wasn&rsquo;t in Abuja; she simply wanted to make
-          me happy.
+          Chizu went out of her way to get me a birthday cake, even after we had our little fight the day before and
+          had only just made up (I&rsquo;m troublesome). She didn&rsquo;t even care that I wasn&rsquo;t staying in
+          Abuja; she simply wanted to make me happy.
         </p>
         <p data-reveal>
-          While we might have some of the most interesting opposing debates, there&rsquo;s never a conversation with
-          Chizuluoke Desire&egrave; that I&rsquo;d willingly miss.
+          While we might have some of the most interesting opposing debates and constantly try to get on each
+          other&rsquo;s nerves, there&rsquo;s never a conversation with Chizuluoke Desire&egrave; that I&rsquo;d miss.
         </p>
         <p className={styles.love} data-reveal>
           Love you!

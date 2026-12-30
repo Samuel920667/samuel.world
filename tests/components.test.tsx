@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+﻿import { describe, expect, it, vi } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Header from "@/components/Header";
 import Note from "@/components/Note";
 import ChatModal, { anchorPosition } from "@/components/ChatModal";
 import SmokeCloud from "@/components/SmokeCloud";
+import Sound from "@/components/Sound";
 import type { Message } from "@/lib/types";
 
 describe("Header", () => {
@@ -27,7 +28,8 @@ describe("Note", () => {
     expect(btn).toHaveAttribute("aria-expanded", "false");
     const body = document.getElementById(btn.getAttribute("aria-controls")!);
     expect(body).not.toBeNull();
-    expect(body!.textContent).toContain("God isn’t just allowing me to live a story");
+    expect(body!.textContent).toContain("I own the world, by faith.");
+    expect(body!.textContent).toContain("everyone who became part of my 2026 story");
     await userEvent.click(btn);
     expect(screen.getByRole("button", { name: "See less" })).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(screen.getByRole("button", { name: "See less" }));
@@ -54,6 +56,40 @@ const msg = (over: Partial<Message> = {}): Message => ({
   reactions: { "❤️": 3 },
   mine: ["❤️"],
   ...over,
+});
+
+describe("Sound", () => {
+  it("starts the music on the first tap anywhere, and stays muted once the visitor mutes it", async () => {
+    // Like a real browser: playing is blocked until the visitor has interacted with the page.
+    let interacted = false;
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() =>
+      interacted ? Promise.resolve() : Promise.reject(new DOMException("blocked", "NotAllowedError"))
+    );
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+
+    render(<Sound />);
+    const speaker = screen.getByRole("button", { name: "Unmute the music" });
+    expect(speaker).toHaveAttribute("aria-pressed", "false");
+
+    // a tap somewhere on the page (e.g. Begin) starts it
+    interacted = true;
+    await act(async () => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(await screen.findByRole("button", { name: "Mute the music" })).toHaveAttribute("aria-pressed", "true");
+
+    // muting with the speaker works, and later taps don't restart it
+    await userEvent.click(screen.getByRole("button", { name: "Mute the music" }));
+    expect(screen.getByRole("button", { name: "Unmute the music" })).toHaveAttribute("aria-pressed", "false");
+    const callsAfterMute = play.mock.calls.length;
+    await act(async () => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(play.mock.calls.length).toBe(callsAfterMute);
+    expect(screen.getByRole("button", { name: "Unmute the music" })).toBeInTheDocument();
+
+    vi.restoreAllMocks();
+  });
 });
 
 describe("SmokeCloud", () => {
