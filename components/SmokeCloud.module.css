@@ -1,0 +1,101 @@
+/* Sits over the top of the globe; never blocks taps. */
+.wrap {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  z-index: 5;
+  width: min(86%, 420px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.cloud {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: 26px 28px;
+  animation: cloud 4.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+/* Smoky puffs: warm off-white, soft-edged, layered */
+.puff {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62%;
+  aspect-ratio: 1.5;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(236, 230, 220, 0.34), rgba(236, 230, 220, 0.14) 60%, rgba(236, 230, 220, 0));
+  filter: blur(6px);
+  transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(var(--s));
+  animation: puff 4.6s ease-in-out both;
+}
+
+.text {
+  position: relative;
+  text-align: center;
+  font-size: clamp(1.05rem, 3.6vw, 1.35rem);
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  text-shadow: 0 2px 16px rgba(11, 10, 8, 0.85);
+}
+.giggle {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.72em;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  animation: giggle 0.5s ease-in-out 0.9s 3;
+}
+
+/* Little wisps that trail upward as it dissolves */
+.wisp {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 38%;
+  aspect-ratio: 2;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(236, 230, 220, 0.22), rgba(236, 230, 220, 0));
+  filter: blur(10px);
+  opacity: 0;
+  transform: translate(calc(-50% + var(--x)), 0);
+  animation: wisp 1.8s ease-out calc(2.9s + var(--d)) both;
+}
+
+/* appear (puff in), linger, then rise and blur away like smoke */
+@keyframes cloud {
+  0% { opacity: 0; transform: translateY(18px) scale(0.86); filter: blur(10px); }
+  14% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  62% { opacity: 1; transform: translateY(-4px) scale(1.01); filter: blur(0); }
+  100% { opacity: 0; transform: translateY(-46px) scale(1.18); filter: blur(16px); }
+}
+@keyframes puff {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 1; }
+}
+@keyframes giggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-3deg) translateY(-1px); }
+  75% { transform: rotate(3deg) translateY(-1px); }
+}
+@keyframes wisp {
+  0% { opacity: 0; transform: translate(calc(-50% + var(--x)), 0) scale(0.8); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), -70px) scale(1.6); }
+}
+
+/* Reduced motion: a plain fade in and out */
+@media (prefers-reduced-motion: reduce) {
+  .cloud { animation: fadeOnly 4.6s ease both; }
+  .giggle, .wisp, .puff { animation: none; }
+  .wisp { display: none; }
+  @keyframes fadeOnly {
+    0%, 100% { opacity: 0; }
+    10%, 75% { opacity: 1; }
+  }
+}

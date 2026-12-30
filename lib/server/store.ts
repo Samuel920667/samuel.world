@@ -138,15 +138,27 @@ class SupabaseStore implements Store {
 
   async setReaction(messageId: string, emoji: Reaction, visitorId: string, on: boolean) {
     if (on) {
-      const { error } = await this.db
-        .from("reactions")
-        .upsert({ message_id: messageId, emoji, visitor_id: visitorId }, {
-          onConflict: "message_id,emoji,visitor_id",
-          ignoreDuplicates: true,
-        });
-      if (error) {
+      // One reaction per person per message: picking a new emoji replaces the old one.
+      // (The database also enforces this with a unique index; see supabase/setup.sql.)
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { error: clearError } = await this.db
+          .from("reactions")
+          .delete()
+          .eq("message_id", messageId)
+          .eq("visitor_id", visitorId)
+          .neq("emoji", emoji);
+        if (clearError) throw clearError;
+
+        const { error } = await this.db
+          .from("reactions")
+          .upsert({ message_id: messageId, emoji, visitor_id: visitorId }, {
+            onConflict: "message_id,emoji,visitor_id",
+            ignoreDuplicates: true,
+          });
+        if (!error) break;
         if (error.code === "23503") return null; // message doesn't exist
-        throw error;
+        // 23505: two quick taps raced and another emoji slipped in first; clear it and try once more.
+        if (error.code !== "23505" || attempt === 1) throw error;
       }
     } else {
       const { error } = await this.db
@@ -210,8 +222,13 @@ export class MemoryStore implements Store {
     if (!byEmoji) this.reactions.set(messageId, (byEmoji = new Map()));
     let set = byEmoji.get(emoji);
     if (!set) byEmoji.set(emoji, (set = new Set()));
-    if (on) set.add(visitorId);
-    else set.delete(visitorId);
+    if (on) {
+      // one reaction per person per message: drop any other emoji first
+      for (const [e, others] of byEmoji) if (e !== emoji) others.delete(visitorId);
+      set.add(visitorId);
+    } else {
+      set.delete(visitorId);
+    }
     return this.state(messageId, visitorId);
   }
 }

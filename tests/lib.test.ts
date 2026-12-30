@@ -99,6 +99,13 @@ describe("reactions", () => {
     expect(toggleReaction({ counts: {}, mine: ["🎉"] }, "🎉").counts).toEqual({});
   });
 
+  it("allows only one emoji per person: a new one replaces the old", () => {
+    const start = { counts: { "❤️": 2, "🎉": 1 }, mine: ["❤️"] } as const;
+    const s = toggleReaction({ counts: { ...start.counts }, mine: [...start.mine] }, "🎉");
+    expect(s).toEqual({ counts: { "❤️": 1, "🎉": 2 }, mine: ["🎉"] });
+    expect(s.mine).toHaveLength(1);
+  });
+
   it("only accepts the birthday set", () => {
     expect(isReaction("🙏")).toBe(true);
     expect(isReaction("👍")).toBe(false);

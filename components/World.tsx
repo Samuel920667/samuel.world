@@ -7,6 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import MessageSheet from "@/components/MessageSheet";
 import ChatModal from "@/components/ChatModal";
 import Avatar from "@/components/Avatar";
+import SmokeCloud from "@/components/SmokeCloud";
 import { stepIndex } from "@/lib/overlap";
 import { prefersReducedMotion } from "@/lib/motion";
 import { toggleReaction, type Reaction } from "@/lib/reactions";
@@ -54,6 +55,9 @@ export default function World() {
   const [chat, setChat] = useState<{ id: string; anchor: DOMRect | null } | null>(null);
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [reactError, setReactError] = useState("");
+  // Bumped each time a message is sent, so the smoke cloud replays even for back-to-back sends.
+  const [cloud, setCloud] = useState(0);
+  const hideCloud = useCallback(() => setCloud(0), []);
 
   // Load messages (with this visitor's own reactions marked).
   useEffect(() => {
@@ -135,6 +139,7 @@ export default function World() {
   const onSaved = useCallback((m: Message) => {
     setMessages((list) => [m, ...list.filter((x) => x.id !== m.id)]);
     setNewIds((s) => new Set(s).add(m.id));
+    setCloud(Date.now());
   }, []);
 
   const openChat = useCallback((id: string, anchorEl: HTMLElement) => {
@@ -212,6 +217,7 @@ export default function World() {
       </div>
 
       <div className={styles.stage}>
+        {cloud > 0 && <SmokeCloud key={cloud} onDone={hideCloud} />}
         {webgl === false ? (
           <button type="button" className={styles.fallback} onClick={() => startMessage(randomSpot())} aria-label="Leave a message on the world">
             <span className={styles.fallbackEarth} aria-hidden="true" />

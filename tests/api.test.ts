@@ -150,6 +150,19 @@ describe("/api/reactions", () => {
     expect(list.messages[0]).toMatchObject({ reactions: { "🎉": 1 }, mine: ["🎉"] });
   });
 
+  it("keeps one reaction per person: switching emoji replaces it", async () => {
+    const id = await newMessageId();
+    await addReaction(reaction("POST", { messageId: id, emoji: "❤️", visitorId: VISITOR }));
+    await addReaction(reaction("POST", { messageId: id, emoji: "🔥", visitorId: VISITOR }));
+    const res = await addReaction(reaction("POST", { messageId: id, emoji: "😂", visitorId: VISITOR }));
+    expect(await res.json()).toEqual({ counts: { "😂": 1 }, mine: ["😂"] });
+
+    // someone else's reaction is untouched
+    await addReaction(reaction("POST", { messageId: id, emoji: "❤️", visitorId: OTHER }));
+    const list = await (await getMessages(new Request(`http://test/api/messages?visitor=${VISITOR}`))).json();
+    expect(list.messages[0]).toMatchObject({ reactions: { "😂": 1, "❤️": 1 }, mine: ["😂"] });
+  });
+
   it("returns 404 for a missing message", async () => {
     const res = await addReaction(
       reaction("POST", { messageId: "00000000-0000-4000-8000-000000000000", emoji: "❤️", visitorId: VISITOR })

@@ -8,21 +8,26 @@ export function isReaction(value: unknown): value is Reaction {
   return typeof value === "string" && (REACTIONS as readonly string[]).includes(value);
 }
 
-/**
- * Toggle one reaction for the current visitor, returning a new state.
- * Tapping a reaction you already gave removes it.
- */
-export function toggleReaction(state: ReactionState, emoji: Reaction): ReactionState {
-  const has = state.mine.includes(emoji);
-  const current = state.counts[emoji] ?? 0;
-  const next = Math.max(0, current + (has ? -1 : 1));
-  const counts: ReactionCounts = { ...state.counts };
+function bump(counts: ReactionCounts, emoji: Reaction, by: number) {
+  const next = Math.max(0, (counts[emoji] ?? 0) + by);
   if (next === 0) delete counts[emoji];
   else counts[emoji] = next;
-  return {
-    counts,
-    mine: has ? state.mine.filter((e) => e !== emoji) : [...state.mine, emoji],
-  };
+}
+
+/**
+ * One reaction per person per message.
+ * - Tap the emoji you already gave: it's removed.
+ * - Tap a different emoji: it replaces your old one (old count goes down, new one up).
+ */
+export function toggleReaction(state: ReactionState, emoji: Reaction): ReactionState {
+  const counts: ReactionCounts = { ...state.counts };
+  if (state.mine.includes(emoji)) {
+    bump(counts, emoji, -1);
+    return { counts, mine: [] };
+  }
+  for (const old of state.mine) bump(counts, old, -1);
+  bump(counts, emoji, 1);
+  return { counts, mine: [emoji] };
 }
 
 export function totalReactions(counts: ReactionCounts): number {

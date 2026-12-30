@@ -27,6 +27,15 @@ create table if not exists public.reactions (
 );
 create index if not exists reactions_message_idx on public.reactions (message_id);
 
+-- One reaction per person per message (picking a new emoji replaces the old one).
+-- Clear any older duplicates first, keeping each person's most recent reaction.
+delete from public.reactions r
+using public.reactions newer
+where r.message_id = newer.message_id
+  and r.visitor_id = newer.visitor_id
+  and (r.created_at, r.id) < (newer.created_at, newer.id);
+create unique index if not exists reactions_one_per_visitor on public.reactions (message_id, visitor_id);
+
 create or replace view public.reaction_counts
 with (security_invoker = true) as
   select message_id, emoji, count(*)::int as count

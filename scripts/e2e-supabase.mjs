@@ -59,6 +59,21 @@ try {
   const added = await r.json();
   report(r.ok && added.counts?.["🎉"] === 1 && added.mine?.includes("🎉"), "add reaction", JSON.stringify(added));
 
+  // switching emoji must replace the old one (one reaction per person)
+  r = await fetch(`${BASE}/api/reactions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ messageId: id, emoji: "❤️", visitorId: visitor }),
+  });
+  const switched = await r.json();
+  report(r.ok && switched.counts?.["❤️"] === 1 && !switched.counts?.["🎉"] && switched.mine?.length === 1, "switch emoji replaces the old one", JSON.stringify(switched));
+  r = await fetch(`${BASE}/api/reactions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ messageId: id, emoji: "🎉", visitorId: visitor }),
+  });
+  await r.json();
+
   r = await fetch(`${BASE}/api/messages?visitor=${visitor}`);
   const list = (await r.json()).messages ?? [];
   const mine = list.find((m) => m.id === id);

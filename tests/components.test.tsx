@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import Header from "@/components/Header";
 import Note from "@/components/Note";
 import ChatModal, { anchorPosition } from "@/components/ChatModal";
+import SmokeCloud from "@/components/SmokeCloud";
 import type { Message } from "@/lib/types";
 
 describe("Header", () => {
@@ -53,6 +54,20 @@ const msg = (over: Partial<Message> = {}): Message => ({
   reactions: { "❤️": 3 },
   mine: ["❤️"],
   ...over,
+});
+
+describe("SmokeCloud", () => {
+  it("shows the message, announces it, and clears itself after it drifts away", () => {
+    vi.useFakeTimers();
+    const onDone = vi.fn();
+    render(<SmokeCloud onDone={onDone} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Spot yourself on Sammy’s globe…*giggles*");
+    vi.advanceTimersByTime(4000);
+    expect(onDone).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(700);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 });
 
 describe("ChatModal", () => {
