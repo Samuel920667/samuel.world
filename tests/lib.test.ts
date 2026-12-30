@@ -2,6 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import { latLngToVector, vectorToLatLng, normalizeLng, facing, visibilityFromFacing, spreadPins, angularDistanceDeg } from "@/lib/geo";
 import { toggleReaction, isReaction, totalReactions } from "@/lib/reactions";
 import { fadedByOverlap, stepIndex } from "@/lib/overlap";
+import {
+  MAX_FLICK,
+  TILT_BASE,
+  TILT_MAX,
+  TILT_MIN,
+  TILT_RETURN_AFTER_MS,
+  clampTilt,
+  dragToRotation,
+  easeTiltBack,
+  flickVelocity,
+} from "@/lib/drag";
 import { relativeTime } from "@/lib/time";
 import { compressToLimit } from "@/lib/image";
 import { withMotion } from "@/lib/motion";
@@ -49,6 +60,38 @@ describe("geo", () => {
     expect(visibilityFromFacing(0.2)).toBeGreaterThan(0);
     expect(visibilityFromFacing(0.2)).toBeLessThan(1);
     expect(visibilityFromFacing(0.9)).toBe(1);
+  });
+});
+
+describe("turning the globe by hand", () => {
+  it("a full-width sideways drag spins half a turn; dragging down tilts it toward you", () => {
+    const r = dragToRotation(400, 0, 400, 400);
+    expect(r.spin).toBeCloseTo(Math.PI);
+    expect(r.tilt).toBe(0);
+    expect(dragToRotation(0, 100, 400, 400).tilt).toBeGreaterThan(0);
+    expect(dragToRotation(-200, 0, 400, 400).spin).toBeCloseTo(-Math.PI / 2);
+  });
+
+  it("never tilts past the poles", () => {
+    expect(TILT_BASE + clampTilt(10)).toBeCloseTo(TILT_MAX);
+    expect(TILT_BASE + clampTilt(-10)).toBeCloseTo(TILT_MIN);
+    expect(clampTilt(0.2)).toBeCloseTo(0.2);
+  });
+
+  it("a flick keeps spinning, capped so it stays pleasant", () => {
+    expect(flickVelocity(0.1, 0.02)).toBeCloseTo(5);
+    expect(flickVelocity(10, 0.01)).toBe(MAX_FLICK);
+    expect(flickVelocity(-10, 0.01)).toBe(-MAX_FLICK);
+    expect(flickVelocity(1, 0)).toBe(0);
+  });
+
+  it("a hand-set tilt stays while recently touched, then drifts back to normal", () => {
+    expect(easeTiltBack(0.5, 0.016, 1000)).toBe(0.5);
+    let tilt = 0.5;
+    for (let i = 0; i < 180; i++) tilt = easeTiltBack(tilt, 0.016, TILT_RETURN_AFTER_MS + 1); // ~3 s
+    expect(tilt).toBeLessThan(0.05); // visibly back to normal
+    for (let i = 0; i < 800; i++) tilt = easeTiltBack(tilt, 0.016, TILT_RETURN_AFTER_MS + 1);
+    expect(tilt).toBe(0);
   });
 });
 

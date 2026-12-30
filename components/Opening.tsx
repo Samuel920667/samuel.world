@@ -107,6 +107,37 @@ const CONFETTI = (() => {
 export default function Opening() {
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<HTMLDivElement>(null);
+  const liveCanvas = useRef<HTMLCanvasElement>(null);
+  const eclipse = useRef<HTMLDivElement>(null);
+
+  // The live black hole scene (WebGL). Loads once the page is idle; until its first frame is
+  // ready (or if the device can't run it) the painted dust and CSS eclipse show instead.
+  useEffect(() => {
+    const c = liveCanvas.current;
+    const ec = eclipse.current;
+    const sc = scene.current;
+    if (!c || !ec || !sc) return;
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    const cancelIdle = whenIdle(() => {
+      import("@/lib/liveSpace").then(({ startLiveSpace }) => {
+        if (cancelled) return;
+        stop = startLiveSpace(c, {
+          // the eclipse box sets where the black hole sits (offset* ignores the intro's scale)
+          // shadow at about half the old circle, so the glowing ring around it fits the screen
+          measure: () => ({ cx: ec.offsetLeft, cy: ec.offsetTop, r: ec.offsetWidth * 0.24 }),
+          still: prefersReducedMotion(),
+          onReady: () => sc.classList.add(styles.live),
+        });
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelIdle();
+      stop?.();
+    };
+  }, []);
 
   useEffect(() => {
     const c = canvas.current;
@@ -205,9 +236,10 @@ export default function Opening() {
 
   return (
     <section ref={root} className={styles.opening} aria-label="Opening">
-      <div className={styles.scene} data-fade aria-hidden="true">
+      <div ref={scene} className={styles.scene} data-fade aria-hidden="true">
         <canvas ref={canvas} className={styles.dust} />
-        <div className={styles.eclipse}>
+        <canvas ref={liveCanvas} className={styles.liveCanvas} />
+        <div ref={eclipse} className={styles.eclipse}>
           <span className={styles.corona} />
           <span className={styles.disc} />
         </div>

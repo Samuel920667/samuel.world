@@ -13,6 +13,9 @@
 .ready .canvas { opacity: 1; }
 .canvas canvas { touch-action: pan-y; }
 .hover .canvas { cursor: pointer; }
+.dragging .canvas { cursor: grabbing; }
+/* while turning it by hand, avatars don't catch the pointer */
+.dragging .pin { pointer-events: none !important; }
 
 .pins {
   position: absolute;

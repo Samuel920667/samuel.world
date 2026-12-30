@@ -1,11 +1,12 @@
 ﻿"use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import Avatar from "@/components/Avatar";
 import { latLngToVector, vectorToLatLng, facing, visibilityFromFacing, spreadPins, type LatLng } from "@/lib/geo";
 import { fadedByOverlap, type ScreenPoint } from "@/lib/overlap";
+import { TILT_BASE, clampTilt, dragToRotation, easeTiltBack, flickVelocity } from "@/lib/drag";
 import { atmosphereFragment, atmosphereVertex, earthFragment, earthVertex } from "./shaders";
 import styles from "./Globe.module.css";
 
@@ -44,6 +45,8 @@ export default function Globe({ pins, paused, reduceMotion, onPick, onOpen, onRe
   const [tabVisible, setTabVisible] = useState(true);
   const [ready, setReady] = useState(false);
   const [hover, setHover] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const onDragChange = useCallback((d: boolean) => setDragging(d), []);
 
   useEffect(() => {
     const el = wrap.current;
@@ -61,7 +64,7 @@ export default function Globe({ pins, paused, reduceMotion, onPick, onOpen, onRe
   const shown = pins.slice(0, MAX_PINS);
 
   return (
-    <div ref={wrap} className={`${styles.globe} ${ready ? styles.ready : ""} ${hover ? styles.hover : ""}`}>
+    <div ref={wrap} className={`${styles.globe} ${ready ? styles.ready : ""} ${hover ? styles.hover : ""} ${dragging ? styles.dragging : ""}`}>
       <Canvas
         className={styles.canvas}
         frameloop={inView && tabVisible ? "always" : "never"}
@@ -79,6 +82,7 @@ export default function Globe({ pins, paused, reduceMotion, onPick, onOpen, onRe
             reduceMotion={reduceMotion}
             onPick={onPick}
             onHover={setHover}
+            onDragChange={onDragChange}
             onLoaded={() => {
               setReady(true);
               onReady?.();
@@ -118,20 +122,84 @@ type EarthProps = {
   reduceMotion: boolean;
   onPick: (at: LatLng) => void;
   onHover: (over: boolean) => void;
+  onDragChange: (dragging: boolean) => void;
   onLoaded: () => void;
 };
 
-function Earth({ pins, pinEls, paused, reduceMotion, onPick, onHover, onLoaded }: EarthProps) {
+function Earth({ pins, pinEls, paused, reduceMotion, onPick, onHover, onDragChange, onLoaded }: EarthProps) {
   const [small] = useState(isSmallScreen);
   const [texSize] = useState(textureSize);
   const [day, night] = useLoader(THREE.TextureLoader, [`/textures/earth-day-${texSize}.webp`, `/textures/earth-night-${texSize}.webp`]);
   const { gl, camera, size } = useThree();
   const spin = useRef<THREE.Mesh>(null);
+  const tiltGroup = useRef<THREE.Group>(null);
   const velocity = useRef(0);
   const pausedRef = useRef(paused);
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
+
+  // ---- Turning the globe by hand (sideways spins it, up and down tilts it) ----
+  // It keeps spinning by itself; a drag simply takes over while the visitor holds it,
+  // a flick carries on briefly, and then the usual slow spin (and tilt) returns on its own.
+  const tilt = useRef(0); // offset from the usual tilt
+  const lastTouch = useRef(0);
+  const drag = useRef<{ id: number; x: number; y: number; t: number; moved: number; lastSpin: number; lastDt: number } | null>(
+    null
+  );
+  useEffect(() => {
+    const el = gl.domElement;
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, lastSpin: 0, lastDt: 0 };
+      try {
+        el.setPointerCapture(e.pointerId); // keep turning even if the pointer leaves the globe
+      } catch {
+        /* not capturable: fine */
+      }
+    };
+    const onMove = (e: PointerEvent) => {
+      const d = drag.current;
+      const mesh = spin.current;
+      if (!d || d.id !== e.pointerId || !mesh) return;
+      const now = performance.now();
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      const { spin: s, tilt: tl } = dragToRotation(dx, dy, el.clientWidth, el.clientHeight);
+      mesh.rotation.y += s;
+      tilt.current = clampTilt(tilt.current + tl);
+      const wasMoved = d.moved > 4;
+      d.moved += Math.abs(dx) + Math.abs(dy);
+      if (!wasMoved && d.moved > 4) onDragChange(true);
+      d.lastSpin = s;
+      d.lastDt = (now - d.t) / 1000;
+      d.x = e.clientX;
+      d.y = e.clientY;
+      d.t = now;
+      lastTouch.current = now;
+    };
+    const onEnd = (e: PointerEvent) => {
+      const d = drag.current;
+      if (!d || d.id !== e.pointerId) return;
+      // a flick keeps it spinning for a moment (not when the browser took over to scroll)
+      if (e.type === "pointerup" && d.moved > 4 && performance.now() - d.t < 80) {
+        velocity.current = flickVelocity(d.lastSpin, Math.max(d.lastDt, 1 / 120));
+      }
+      if (d.moved > 4) onDragChange(false);
+      drag.current = null;
+      lastTouch.current = performance.now();
+    };
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onEnd);
+    el.addEventListener("pointercancel", onEnd);
+    return () => {
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onEnd);
+      el.removeEventListener("pointercancel", onEnd);
+    };
+  }, [gl, onDragChange]);
 
   useMemo(() => {
     const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
@@ -190,11 +258,17 @@ function Earth({ pins, pinEls, paused, reduceMotion, onPick, onHover, onLoaded }
 
   useFrame((_, delta) => {
     const mesh = spin.current;
-    if (!mesh) return;
-    const target = pausedRef.current ? 0 : reduceMotion ? 0.02 : 0.07; // radians / second
-    velocity.current += (target - velocity.current) * Math.min(1, delta * 2.5);
-    mesh.rotation.y += velocity.current * Math.min(delta, 0.05);
-    mesh.updateMatrixWorld();
+    const group = tiltGroup.current;
+    if (!mesh || !group) return;
+    if (!drag.current) {
+      // its own spin (unchanged); after a flick, the extra speed eases back into it
+      const target = pausedRef.current ? 0 : reduceMotion ? 0.02 : 0.07; // radians / second
+      velocity.current += (target - velocity.current) * Math.min(1, delta * 2.5);
+      mesh.rotation.y += velocity.current * Math.min(delta, 0.05);
+      tilt.current = easeTiltBack(tilt.current, Math.min(delta, 0.05), performance.now() - lastTouch.current);
+    }
+    group.rotation.x = TILT_BASE + tilt.current;
+    group.updateMatrixWorld();
 
     // Place the HTML avatars over the sphere.
     const els = pinEls.current;
@@ -245,7 +319,7 @@ function Earth({ pins, pinEls, paused, reduceMotion, onPick, onHover, onLoaded }
   };
 
   return (
-    <group rotation={[0.32, 0, -0.18]}>
+    <group ref={tiltGroup} rotation={[TILT_BASE, 0, -0.18]}>
       <mesh
         ref={spin}
         rotation={[0, -Math.PI / 2 - THREE.MathUtils.degToRad(START_LNG), 0]}
