@@ -1,0 +1,72 @@
+.footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(28px, 6vh, 56px);
+  padding: clamp(80px, 14vh, 140px) 0 env(safe-area-inset-bottom);
+  overflow: hidden; /* the scene is cropped, never scrolls sideways */
+  text-align: center;
+}
+
+.line {
+  padding: 0 var(--gutter);
+  font-size: clamp(1.15rem, 4.2vw, 1.7rem);
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  margin-right: -0.22em;
+  line-height: 1.5;
+  color: var(--text);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 1.4s ease, transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.seen .line { opacity: 1; transform: none; }
+
+/* ---------- The party scene ---------- */
+.scene { width: 100%; max-width: 1100px; }
+.scene svg { display: block; width: 100%; height: auto; aspect-ratio: 800 / 260; overflow: visible; }
+
+.scene path {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 1.3s cubic-bezier(0.65, 0, 0.35, 1);
+  transition-delay: var(--d, 0s);
+}
+.seen .scene path { stroke-dashoffset: 0; }
+
+.sepia path,
+.scene .accent { stroke: var(--sepia); }
+.scene .textTone { stroke: var(--text); }
+.scene .ground { stroke: var(--line); transition-duration: 2.2s; }
+.scene .string { stroke-width: 1; stroke: rgba(236, 230, 220, 0.45); }
+.scene .shine { stroke-width: 1.2; opacity: 0.7; }
+
+/* gift polka dots fade in */
+.dot { fill: var(--text); opacity: 0; transition: opacity 0.8s ease; transition-delay: var(--d, 0s); }
+.sepia .dot { fill: var(--sepia); }
+.seen .dot { opacity: 0.85; }
+
+/* once drawn: balloons bob, sparkles twinkle (transform and opacity only) */
+.balloon { transform-box: fill-box; transform-origin: 50% 100%; }
+.seen .balloon { animation: bob 5.5s ease-in-out infinite; animation-delay: calc(3.4s + var(--i) * -0.9s); }
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(1.5deg); }
+}
+.scene .sparkle { stroke-width: 1.2; }
+.seen .scene .sparkle { animation: twinkle 3.2s ease-in-out infinite; animation-delay: calc(3.6s + var(--i) * 0.37s); }
+@keyframes twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+/* Phones: a taller crop keeps the centre piles big; the far edges are trimmed. */
+@media (max-width: 600px) {
+  .scene svg { aspect-ratio: auto; height: 250px; }
+  .scene path { stroke-width: 1.7; }
+}

@@ -1,0 +1,63 @@
+.header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  height: calc(var(--header-h) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) calc(var(--gutter) + env(safe-area-inset-right)) 0
+    calc(var(--gutter) + env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Background fades in once you scroll, and its bottom edge fades out
+   so text passing underneath blends instead of clashing. */
+.header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -32px 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, var(--space) 0%, var(--space) 55%, rgba(11, 10, 8, 0) 100%);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+.scrolled::before { opacity: 1; }
+
+.right { display: flex; align-items: center; gap: 10px; }
+
+/* "Cake": a single underlined word */
+.word {
+  padding: 12px 6px;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  transition: text-underline-offset 0.3s ease, opacity 0.3s ease;
+}
+.word:hover { text-underline-offset: 9px; }
+
+/* ---------- Socials ---------- */
+.socials {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: -12px;
+}
+.socials a {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  color: var(--text);
+  opacity: 0.88;
+  transition: opacity 0.3s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.socials a:hover,
+.socials a:focus-visible { opacity: 1; }
+.socials svg { width: 26px; height: 26px; fill: currentColor; }
+
+@media (max-width: 600px) {
+  .socials svg { width: 25px; height: 25px; }
+}

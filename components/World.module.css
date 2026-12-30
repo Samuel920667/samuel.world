@@ -1,0 +1,101 @@
+.world {
+  position: relative;
+  padding: clamp(64px, 12vh, 140px) 0 clamp(56px, 10vh, 120px);
+  overflow: hidden; /* nothing slides sideways; the Earth turns inside its frame */
+}
+
+.titles {
+  position: relative;
+  z-index: 2;
+  padding: 0 var(--gutter);
+  text-align: center;
+  color: var(--text-2);
+}
+.titles .caps { margin-right: -0.32em; }
+
+.title {
+  margin-top: 18px;
+  font-size: clamp(2.4rem, 8.5vw, 6.4rem);
+  line-height: 1.02;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-right: -0.06em;
+  color: var(--text);
+}
+
+.sub {
+  max-width: 26rem;
+  margin: 20px auto 0;
+  font-size: 1.02rem;
+}
+
+.stage {
+  position: relative;
+  width: min(100%, 980px, 92vh);
+  margin: clamp(-24px, -2vh, 0px) auto 0;
+  will-change: transform, opacity;
+}
+
+.placeholder { width: 100%; aspect-ratio: 1; }
+
+.fallback {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 9%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.fallbackEarth {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: url("/textures/earth-day.jpg") 45% center / auto 100% no-repeat;
+  box-shadow: inset -60px -40px 120px rgba(0, 0, 0, 0.85), 0 0 60px rgba(214, 186, 150, 0.12);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  list-style: none;
+}
+.list button { padding: 2px; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px 40px;
+  margin-top: clamp(-40px, -4vh, -8px);
+  padding: 0 var(--gutter);
+  color: var(--text-2);
+  text-align: center;
+  position: relative;
+  z-index: 2;
+}
+
+.pick {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.3s ease;
+}
+.pick:hover { border-color: var(--text); }
+
+/* Phones: "Find your place" follows the note closely */
+@media (max-width: 600px) {
+  .world { padding: 40px 0 40px; }
+  .title { margin-top: 12px; }
+  .sub { margin-top: 14px; }
+  .stage { margin-top: 0; }
+}

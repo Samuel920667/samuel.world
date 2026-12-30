@@ -1,0 +1,38 @@
+/* A solid off-white square in the header's corner, so it's always easy to find. */
+.sound {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--text);
+  color: var(--space);
+  cursor: pointer;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 0.25s ease, background-color 0.3s ease;
+}
+.sound:hover { background: #fff; }
+.sound:active { transform: scale(0.94); }
+.sound:focus-visible { outline: 1px solid var(--text); outline-offset: 3px; }
+
+.sound svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.speaker { fill: currentColor; }
+
+/* sound waves pulse gently while the song plays */
+.waves path { animation: wave 1.8s ease-in-out infinite; }
+.waves path:nth-child(2) { animation-delay: 0.3s; }
+@keyframes wave {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
