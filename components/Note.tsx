@@ -66,7 +66,7 @@ export default function Note() {
           </p>
           <p>
             Thank You, God. Thank you to my family (Peters), Chizu, Emeka, Victor, Nadine, Ene, Anoka, Nzube, SDP, Ayo,
-            Stephanie, PAUDC, ISACA, Orchestra, and everyone who became part of my 2026 story.
+            Stephanie, Zion Danjuma, PAUDC, ISACA, Orchestra, and everyone who became part of my 2026 story.
           </p>
           <p className={`${styles.sign} caps`}>Samuel</p>
         </div>
