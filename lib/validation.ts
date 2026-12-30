@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { REACTIONS } from "./reactions";
 
-export const LIMITS = { name: 60, message: 1000, memorable: 200 } as const;
+import { LIMITS } from "./fieldLimits";
+export { LIMITS };
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024; // server limit; the browser compresses to ~1 MB first
 export const MAX_THUMB_BYTES = 64 * 1024; // the avatar copy is ~10 KB
 export const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;

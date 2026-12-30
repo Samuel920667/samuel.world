@@ -24,7 +24,17 @@ const SUN = new THREE.Vector3(-0.85, 0.45, 0.75).normalize();
 const START_LNG = 8; // West Africa faces the viewer first
 const MAX_PINS = 160;
 
-// Phones get 2K textures (about a quarter of the download and GPU memory) and a lighter sphere.
+// Earth texture size by connection and screen (WebP, made by scripts/make-textures.mjs):
+//   1k  ~60 KB  slow connections (2G/3G or Data Saver)
+//   2k ~230 KB  phones
+//   4k ~850 KB  desktops on a good connection
+type Conn = { saveData?: boolean; effectiveType?: string };
+function textureSize(): "1k" | "2k" | "4k" {
+  if (typeof window === "undefined") return "2k";
+  const conn = (navigator as Navigator & { connection?: Conn }).connection;
+  if (conn?.saveData || /(^|-)2g|3g/.test(conn?.effectiveType ?? "")) return "1k";
+  return Math.min(window.screen.width, window.screen.height) < 768 ? "2k" : "4k";
+}
 const isSmallScreen = () => typeof window !== "undefined" && Math.min(window.screen.width, window.screen.height) < 768;
 
 export default function Globe({ pins, paused, reduceMotion, onPick, onOpen, onReady }: Props) {
@@ -113,8 +123,8 @@ type EarthProps = {
 
 function Earth({ pins, pinEls, paused, reduceMotion, onPick, onHover, onLoaded }: EarthProps) {
   const [small] = useState(isSmallScreen);
-  const suffix = small ? "-2k" : "";
-  const [day, night] = useLoader(THREE.TextureLoader, [`/textures/earth-day${suffix}.jpg`, `/textures/earth-night${suffix}.jpg`]);
+  const [texSize] = useState(textureSize);
+  const [day, night] = useLoader(THREE.TextureLoader, [`/textures/earth-day-${texSize}.webp`, `/textures/earth-night-${texSize}.webp`]);
   const { gl, camera, size } = useThree();
   const spin = useRef<THREE.Mesh>(null);
   const velocity = useRef(0);

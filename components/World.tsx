@@ -2,24 +2,30 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import MessageSheet from "@/components/MessageSheet";
-import ChatModal from "@/components/ChatModal";
 import Avatar from "@/components/Avatar";
 import SmokeCloud from "@/components/SmokeCloud";
 import { stepIndex } from "@/lib/overlap";
 import { prefersReducedMotion } from "@/lib/motion";
 import { toggleReaction, type Reaction } from "@/lib/reactions";
 import { getVisitorId } from "@/lib/visitor";
+import { loadGsap } from "@/lib/gsap";
 import type { LatLng } from "@/lib/geo";
 import type { Message } from "@/lib/types";
 import type { Pin } from "@/components/globe/Globe";
 import styles from "./World.module.css";
 
-gsap.registerPlugin(ScrollTrigger);
-
-const Globe = dynamic(() => import("@/components/globe/Globe"), { ssr: false });
+// Heavy pieces load only when needed, so first-time visitors on slow connections
+// get the page quickly: the 3D Earth (three.js, ~240 KB) when you scroll near it,
+// the form and chat window the first time they open.
+const loadGlobe = () => import("@/components/globe/Globe");
+const loadSheet = () => import("@/components/MessageSheet");
+const loadChat = () => import("@/components/ChatModal");
+const Globe = dynamic(loadGlobe, {
+  ssr: false,
+  loading: () => <div className={styles.placeholder} aria-hidden="true" />,
+});
+const MessageSheet = dynamic(loadSheet, { ssr: false });
+const ChatModal = dynamic(loadChat, { ssr: false });
 
 let webglCache: boolean | undefined;
 function hasWebGL(): boolean {
@@ -58,6 +64,28 @@ export default function World() {
   // Bumped each time a message is sent, so the smoke cloud replays even for back-to-back sends.
   const [cloud, setCloud] = useState(0);
   const hideCloud = useCallback(() => setCloud(0), []);
+  // true once the World section is close to the screen
+  const [near, setNear] = useState(false);
+  const [globeReady, setGlobeReady] = useState(false);
+  const onGlobeReady = useCallback(() => setGlobeReady(true), []);
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        setNear(true);
+        io.disconnect();
+        // warm up the form and chat code in the background, so they open instantly
+        void loadSheet();
+        void loadChat();
+      },
+      { rootMargin: "600px 0px" } // start loading a little before it scrolls into view
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // Load messages (with this visitor's own reactions marked).
   useEffect(() => {
@@ -81,9 +109,13 @@ export default function World() {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const q = gsap.utils.selector(el);
-    const ctx = gsap.context(() => {
-      if (prefersReducedMotion()) return;
+    if (prefersReducedMotion()) return;
+    let cancelled = false;
+    let ctx: { revert: () => void } | null = null;
+    loadGsap().then(({ gsap }) => {
+      if (cancelled) return;
+      const q = gsap.utils.selector(el);
+      ctx = gsap.context(() => {
       gsap.from(q("[data-reveal]"), {
         opacity: 0,
         y: 24,
@@ -103,8 +135,12 @@ export default function World() {
           scrollTrigger: { trigger: el, start: "top 95%", end: "top 15%", scrub: 1 },
         }
       );
-    }, el);
-    return () => ctx.revert();
+      }, el);
+    });
+    return () => {
+      cancelled = true;
+      ctx?.revert();
+    };
   }, []);
 
   const pins: Pin[] = useMemo(() => {
@@ -218,12 +254,21 @@ export default function World() {
 
       <div className={styles.stage}>
         {cloud > 0 && <SmokeCloud key={cloud} onDone={hideCloud} />}
+        {/* An 18 KB picture of the Earth that shows instantly, then fades out once the 3D Earth is ready */}
+        {webgl !== false && <div className={`${styles.poster} ${globeReady ? styles.posterGone : ""}`} aria-hidden="true" />}
         {webgl === false ? (
           <button type="button" className={styles.fallback} onClick={() => startMessage(randomSpot())} aria-label="Leave a message on the world">
             <span className={styles.fallbackEarth} aria-hidden="true" />
           </button>
-        ) : webgl ? (
-          <Globe pins={pins} paused={paused} reduceMotion={reduceMotion} onPick={startMessage} onOpen={openChat} />
+        ) : webgl && near ? (
+          <Globe
+            pins={pins}
+            paused={paused}
+            reduceMotion={reduceMotion}
+            onPick={startMessage}
+            onOpen={openChat}
+            onReady={onGlobeReady}
+          />
         ) : (
           <div className={styles.placeholder} aria-hidden="true" />
         )}
@@ -256,7 +301,8 @@ export default function World() {
         </button>
       </div>
 
-      <MessageSheet at={pending} onClose={closeSheet} onSaved={onSaved} onDraft={setDraft} />
+      {(near || pending) && <MessageSheet at={pending} onClose={closeSheet} onSaved={onSaved} onDraft={setDraft} />}
+      {(near || chat) && (
       <ChatModal
         message={chatMessage}
         anchor={chat?.anchor ?? null}
@@ -266,6 +312,7 @@ export default function World() {
         onReact={react}
         error={reactError}
       />
+      )}
     </section>
   );
 }

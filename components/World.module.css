@@ -38,6 +38,25 @@
 
 .placeholder { width: 100%; aspect-ratio: 1; }
 
+/* Instant stand-in for the 3D Earth: same size and place as the real sphere
+   (83% of the frame), lit from the same side, so the swap is a soft cross-fade. */
+.poster {
+  position: absolute;
+  left: 8.45%;
+  top: 8.45%;
+  width: 83.1%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: url("/textures/earth-poster.webp") 42% center / auto 100% repeat-x, #0d1a2a;
+  box-shadow:
+    inset -70px -40px 120px rgba(0, 0, 0, 0.88), /* night side: right and below, like the 3D Earth */
+    inset 10px 10px 40px rgba(236, 222, 200, 0.12),
+    0 0 60px rgba(214, 186, 150, 0.1);
+  pointer-events: none;
+  transition: opacity 1.8s ease;
+}
+.posterGone { opacity: 0; }
+
 .fallback {
   display: block;
   width: 100%;
@@ -52,7 +71,7 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: url("/textures/earth-day.jpg") 45% center / auto 100% no-repeat;
+  background: url("/textures/earth-day-2k.webp") 45% center / auto 100% no-repeat;
   box-shadow: inset -60px -40px 120px rgba(0, 0, 0, 0.85), 0 0 60px rgba(214, 186, 150, 0.12);
 }
 

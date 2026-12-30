@@ -1,19 +1,16 @@
 ﻿"use client";
 
 import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { prefersReducedMotion } from "@/lib/motion";
 import { scrollToTarget } from "@/lib/scroll";
-import { finishIntro } from "@/lib/intro";
+import { loadGsap } from "@/lib/gsap";
 import styles from "./Opening.module.css";
 
-gsap.registerPlugin(ScrollTrigger);
-
-/** Warm space dust around the eclipse, drawn once per size (no per-frame cost). */
+/** Warm space dust around the eclipse, drawn once per size (no per-frame cost).
+ *  Drawn at 1x: it is soft haze anyway, and 2x would cost slow phones 4x the work at load. */
 function paintDust(canvas: HTMLCanvasElement) {
   const rect = canvas.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = 1;
   canvas.width = Math.max(1, Math.round(rect.width * dpr));
   canvas.height = Math.max(1, Math.round(rect.height * dpr));
   const ctx = canvas.getContext("2d");
@@ -77,6 +74,17 @@ function paintDust(canvas: HTMLCanvasElement) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  canvas.classList.add(styles.painted);
+}
+
+/** Run when the browser is idle, so painting never delays the page appearing. */
+function whenIdle(fn: () => void): () => void {
+  if ("requestIdleCallback" in window) {
+    const id = window.requestIdleCallback(fn, { timeout: 800 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = setTimeout(fn, 200);
+  return () => clearTimeout(id);
 }
 
 // Fixed (seeded) so server and browser render the same pieces. Warm palette only.
@@ -108,9 +116,12 @@ export default function Opening() {
       clearTimeout(t);
       t = setTimeout(() => paintDust(c), 100);
     });
-    ro.observe(c);
-    paintDust(c);
+    const cancelIdle = whenIdle(() => {
+      paintDust(c);
+      ro.observe(c);
+    });
     return () => {
+      cancelIdle();
       ro.disconnect();
       clearTimeout(t);
     };
@@ -119,29 +130,19 @@ export default function Opening() {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const q = gsap.utils.selector(el);
-    const ctx = gsap.context(() => {
-      if (prefersReducedMotion()) {
-        finishIntro();
-        gsap.fromTo(q("[data-fade]"), { opacity: 0 }, { opacity: 1, duration: 0.6 });
-        return;
-      }
-      // The intro: "365 days around the sun with / Samuel" over the background.
-      // When it ends, the speaker and the Psalm show at once, and the header links 30 ms later (CSS).
-      // A slow fade: the words take about 2.6 s to fully appear.
+    // The intro needs no JS. GSAP (confetti and scroll effects) arrives a moment later.
+    if (prefersReducedMotion()) return;
+    let cancelled = false;
+    let ctx: { revert: () => void } | null = null;
+    loadGsap().then(({ gsap, ScrollTrigger }) => {
+      if (cancelled) return;
+      const q = gsap.utils.selector(el);
+      ctx = gsap.context(() => {
+      // The intro fade itself is plain CSS (Opening.module.css), so it plays as soon as the
+      // page arrives, even on a slow connection before this script has loaded.
+      // If the script arrives late, the intro has already played: start the confetti right away.
       const INTRO = 2.6;
-      const tl = gsap.timeline({ defaults: { ease: "power1.inOut" }, onComplete: finishIntro });
-      tl.fromTo(q(`.${styles.scene}`), { opacity: 0, scale: 1.06 }, { opacity: 1, scale: 1, duration: INTRO, ease: "power2.out" }, 0)
-        .fromTo(q(`.${styles.eclipse}`), { opacity: 0 }, { opacity: 1, duration: 2.2 }, 0.2)
-        .fromTo(q(`.${styles.eyebrow}`), { opacity: 0, filter: "blur(4px)" }, { opacity: 1, filter: "blur(0px)", duration: 2.1 }, 0.2)
-        .fromTo(
-          q(`.${styles.title}`),
-          { opacity: 0, letterSpacing: "0.14em", filter: "blur(8px)" },
-          { opacity: 1, letterSpacing: "0.08em", filter: "blur(0px)", duration: 2.3 },
-          0.3
-        )
-        .fromTo(q(`.${styles.cue}`), { opacity: 0 }, { opacity: 1, duration: 0.6 }, INTRO);
-
+      const sinceLoad = performance.now() / 1000;
       // Birthday touch: thin slivers of confetti drift down slowly and keep falling, on a loop.
       const confetti = gsap.timeline({ paused: true });
       for (const piece of q(`.${styles.confetti} i`) as HTMLElement[]) {
@@ -164,7 +165,7 @@ export default function Opening() {
       }
       let started = false;
       let onScreen = true;
-      gsap.delayedCall(INTRO, () => {
+      gsap.delayedCall(Math.max(0, INTRO - sinceLoad), () => {
         started = true;
         if (onScreen) confetti.play();
       });
@@ -194,8 +195,12 @@ export default function Opening() {
         ease: "none",
         scrollTrigger: { trigger: el, start: "top top", end: "60% top", scrub: true },
       });
-    }, el);
-    return () => ctx.revert();
+      }, el);
+    });
+    return () => {
+      cancelled = true;
+      ctx?.revert();
+    };
   }, []);
 
   return (

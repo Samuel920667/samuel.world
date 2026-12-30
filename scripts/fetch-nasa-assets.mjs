@@ -1,10 +1,10 @@
-// Downloads the NASA (public domain) imagery used by the site into public/textures.
+﻿// Downloads the NASA (public domain) source imagery into assets-src/ (then run make-textures.mjs).
 // Run: node scripts/fetch-nasa-assets.mjs
 // Each entry lists fallbacks; the first URL that works is used.
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-const OUT = path.join(process.cwd(), "public", "textures");
+const OUT = path.join(process.cwd(), "assets-src");
 
 const assets = [
   {

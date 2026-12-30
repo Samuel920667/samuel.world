@@ -1,12 +1,9 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { prefersReducedMotion } from "@/lib/motion";
+import { loadGsap } from "@/lib/gsap";
 import styles from "./CakeStory.module.css";
-
-gsap.registerPlugin(ScrollTrigger);
 
 // THE VIDEO FILE: save it as  public/video/cake.mp4
 export const CAKE_VIDEO = "/video/cake.mp4";
@@ -19,9 +16,13 @@ export default function CakeStory() {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const q = gsap.utils.selector(el);
-    const ctx = gsap.context(() => {
-      if (prefersReducedMotion()) return;
+    if (prefersReducedMotion()) return;
+    let cancelled = false;
+    let ctx: { revert: () => void } | null = null;
+    loadGsap().then(({ gsap }) => {
+      if (cancelled) return;
+      const q = gsap.utils.selector(el);
+      ctx = gsap.context(() => {
       // the words arrive one paragraph at a time, top to bottom
       gsap.fromTo(
         q("[data-reveal]"),
@@ -35,8 +36,12 @@ export default function CakeStory() {
         ease: "none",
         scrollTrigger: { trigger: el, start: "top top", end: "bottom bottom", scrub: true },
       });
-    }, el);
-    return () => ctx.revert();
+      }, el);
+    });
+    return () => {
+      cancelled = true;
+      ctx?.revert();
+    };
   }, []);
 
   return (

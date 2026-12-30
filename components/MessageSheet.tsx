@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { compressImage, createThumbnail } from "@/lib/image";
 import { getVisitorId } from "@/lib/visitor";
 import { lockScroll, unlockScroll } from "@/lib/scroll";
-import { LIMITS } from "@/lib/validation";
+import { LIMITS } from "@/lib/fieldLimits"; // not @/lib/validation: that pulls zod into the browser
 import type { LatLng } from "@/lib/geo";
 import type { Message } from "@/lib/types";
 import styles from "./MessageSheet.module.css";
